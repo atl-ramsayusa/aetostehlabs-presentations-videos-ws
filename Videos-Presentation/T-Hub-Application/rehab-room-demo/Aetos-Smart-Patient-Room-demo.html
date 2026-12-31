@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aetos Smart Patient Room</title>
+<meta name="claude:search" content="Working software prototype of a digital twin of a rehab centre patient room, running on simulated data. A person triggers a fall, a nurse call or a washroom visit, then accepts and confirms the alert on a nurse station, bedside screen and staff phone. Navy isometric room drawing with live heart rate, breathing and temperature trends, replay, and a guided walk-through. Also called a smart room simulator or nurse station demo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0f1530);--ink:light-dark(#141b3a,#eef1fb);--soft:light-dark(#525b7d,#b1b9da);
+--rule:light-dark(#d5d9e8,#333e70);--field:light-dark(#eceff9,#192149);--navy:#27397f;--stage:#1f2f70;
+--act:light-dark(#27397f,#b9c5ff);--on:light-dark(#fff,#0f1530);--line:light-dark(#27397f,#9db0ff);--orange:#e8711c;--red:light-dark(#c2182b,#ff7280);--redfill:#c2182b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Saira,"Source Sans 3",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(22px,2.6vw,32px);font-weight:700}h2{font-size:24px;font-weight:600}h3{font-size:18px;font-weight:600}
+p{margin:0}.num,td{font-variant-numeric:tabular-nums}
+.wrap{max-width:1320px;margin:auto;padding-inline:max(16px,2.4vw)}
+.sim{position:sticky;top:0;z-index:5;background:var(--orange);color:#1b1002;font-weight:600;font-size:15px;line-height:1.35;padding:8px 0}
+header .wrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding-block:14px}
+header img{height:52px;background:#fff;border-radius:6px;padding:4px 8px}
+header div div{flex:1 1 200px}header p{color:var(--soft)}
+button,select{font:600 16px/1.2 "Source Sans 3",system-ui,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--act)}button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--act);color:var(--on);border-color:var(--act)}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.top{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:0;background:var(--stage);color:#fff}
+.stage{position:relative;padding:12px 0 0}
+.stage>svg{display:block;width:100%;height:auto;max-height:66vh}
+.tag{position:absolute;left:max(16px,2.4vw);top:14px;font-size:15px;color:#d5dcff}.tag b{display:block;color:#fff;font:600 28px/1.1 Saira,sans-serif}
+.cap{position:absolute;inset:auto 16px 12px;background:#fff;color:#141b3a;border-radius:8px;padding:12px 16px;font-size:18px;line-height:1.35;font-weight:600;max-width:640px;margin:auto}
+.cap[hidden]{display:none}
+.side{background:var(--bg);color:var(--ink);border-left:1px solid var(--rule);padding:18px max(16px,1.8vw) 18px 22px;display:flex;flex-direction:column;gap:12px}
+.alert{border-radius:10px;background:var(--field);padding:14px 16px;display:grid;gap:8px}
+.alert.urgent.new{background:var(--redfill);color:#fff}.alert.urgent.new p{color:#fff}
+.alert p{color:var(--soft);font-size:15px}.alert .row{margin-top:2px}.alert .why{font-weight:600}
+.alert.new button.main{background:#fff;color:#8f0f1f;border-color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.calm{border-radius:10px;background:var(--field);padding:18px 16px}
+.now{display:flex;flex-wrap:wrap;gap:1px;background:var(--rule);border-block:1px solid var(--rule)}
+.now div{flex:1 1 135px;background:var(--bg);padding:12px 16px}.now span{color:var(--soft);font-size:15px;display:block}.now b{font:600 21px/1.2 Saira,sans-serif}
+.play{padding-block:18px;display:grid;gap:14px}
+.play .row>b{margin-right:4px}
+input[type=range]{flex:1 1 200px;height:44px;accent-color:var(--act);margin:0}
+section{padding-block:32px;border-top:1px solid var(--rule)}
+section>h2{margin-bottom:6px}section>p{color:var(--soft);margin-bottom:18px;max-width:68ch}
+.screens{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr) minmax(0,1.2fr);gap:32px;align-items:start}
+.screens h3{margin-bottom:12px}
+.tablet{background:#141b3a;border-radius:20px;padding:14px}.tablet>div{background:#fff;color:#141b3a;border-radius:8px;min-height:290px;display:grid;align-content:space-between;padding:20px;gap:14px}
+.tablet button{min-height:110px;font:600 26px/1.1 Saira,sans-serif;background:var(--navy);color:#fff;border:0;border-radius:14px}
+.tablet button:disabled{opacity:1;background:#dfe4f6;color:#27397f}
+.phone{background:#141b3a;border-radius:30px;padding:12px;max-width:250px}.phone>div{background:#e3e8f8;color:#141b3a;border-radius:20px;min-height:380px;padding:18px 12px;display:flex;flex-direction:column;gap:12px}
+.phone .num{font-size:34px;text-align:center}.push{background:#fff;border-radius:12px;padding:12px;display:grid;gap:6px;font-size:15px}.push button{background:var(--navy);color:#fff;border:0}
+.auto{display:grid;gap:18px}.seg{display:flex;margin-top:8px}.seg button{border-radius:0;margin-left:-1px;flex:1}.seg button:first-child{border-radius:8px 0 0 8px;margin:0}.seg button:last-child{border-radius:0 8px 8px 0}.seg button[aria-pressed=true]{background:var(--act);color:var(--on);border-color:var(--act)}
+.auto p{color:var(--soft);font-size:15px}
+.trends{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+.trends header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 8px;margin-bottom:8px}.trends b{font:600 26px/1 Saira,sans-serif}
+.trends header:has(b){min-height:30px}.trends svg{display:block;width:100%;height:150px;touch-action:pan-y}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:40px}.two h2{margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:15px}th{text-align:left;font-weight:600;color:var(--soft)}th,td{padding:8px 10px 8px 0;border-bottom:1px solid var(--rule);vertical-align:middle}
+td button{min-height:44px;padding:6px 12px;font-size:15px}
+.scroll{overflow-x:auto}
+ul{margin:0;padding-left:20px}li{margin-bottom:6px}
+pre{overflow-x:auto;background:var(--field);padding:14px;border-radius:8px;font-size:13px;line-height:1.5;margin:12px 0 0;height:270px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}summary::before{content:"+";width:20px;font-size:20px}details[open] summary::before{content:"–"}
+svg text{font-family:"Source Sans 3",system-ui,sans-serif}
+.lab{font-size:17px;font-weight:600;fill:#fff}.lab2{font-size:15px;fill:#d5dcff}#lfan{fill:#27397f}
+.ring{animation:p 1.6s ease-out infinite;transform-origin:center;transform-box:fill-box}@keyframes p{from{transform:scale(.6);opacity:1}to{transform:scale(1.7);opacity:0}}
+.spin{animation:s 1s linear infinite;transform-origin:center;transform-box:fill-box}@keyframes s{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ring,.spin{animation:none}}
+@media(max-width:940px){.top,.two{grid-template-columns:minmax(0,1fr)}.side{border-left:0;padding-inline:max(16px,2.4vw)}.screens{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}.auto{grid-column:1/-1}.stage>svg{max-height:54vh}}
+@media(max-width:620px){.screens,.trends{grid-template-columns:minmax(0,1fr)}.phone{margin-inline:auto;width:250px}.lab,.lab2{display:none}.tag b{font-size:20px}.stage{padding-top:66px}.cap{font-size:16px;position:static;margin:0 16px 12px}header img{height:40px}table{font-size:14px}}
+</style>
+</head>
+<body>
+<div class="sim"><div class="wrap">Simulated data. No patient and no real sensor is connected. Software prototype, not licensed for clinical use.</div></div>
+<header><div class="wrap"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAWgAAACCCAMAAABck6K3AAAAwFBMVEX+/v4oOoAjNX3lcBzlbBc2R4jr6u7meCoeMXrU2OWvttBHVpJXZZxqd6ekq8n65dbupHCMlbvsl1t4hK/Eydz1yaryuZH307m8wtebo8Te4ezogjmCjLTqiUf428ftnGNhbqGUncBea6AZLXj0wJzKzuDsbiHwr4DpXwuvWjjRYSQ/UI5VP2BVQWJAT45xRlGCVVmsY0qmj5nMcELAt8IAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAv1k9iAAAAQHRSTlP//////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAGSwWSQAAE5xJREFUeJztnWljozqyho0CmNUG443Ejrekz5n93pn5/79tQGtJKgmcdvr06fB+6Q6bxCNRKpUWz2aTJk2aNOnXUhw/p1xxHP/RufnVFKfZom7KIs+jTgFX//8oz4uiKJv6kq3TifuHFa+zuiyiiBCSEJ+S7nQQ5UXTZukfnek/mZ47xHnEAQdjxJkHUdEspto9SmnbM07GEkZ4d7Tr7PmPfo+fWh1knLHPcmC4ExLlzQQbVZw1eWByI9xAB7Tlu57LTude105dS1jkkbAwxIRNSFez15MZ0ZQuzpEOixHumriyXux9TsVz12Y25zwKbJNOa3aZTay5ntsiMiGTIL8eFnfUxzhdLzonJY+IVWDRdTEZkc5inDXKtBZ2jdlHHbV4vWgKaug11ufF167X6wZSZp96+/12NV7XVw12z7pcPyLHf0q1OdFZPLLxivd1EejPz7NHPfzPpTjQa9zjW610UcIv5lY8OoE/h+KIIei+8fzwWd91nCnW5EuDJp9Imaezb3KK+kuDJtEPMZwZTetrg/4xidG0zj8mrZ9NHPSjmsDl0vOkeAL9INCb47dwflqqA+syz0tplibQftBdxzpbtHV9ONR1m+3dIY9tSDWXpGtyI8GNHLS0zkM5ghp1EaZxVzkTid+zS9OUZdkcRo1kdH3hml5fNh0jrCPiBZ1mbVPQUBEdQZHjKGWLpf0ach35gYwEdZpegmQB0zr7s9xGUCV+URYNqe2uWg9exVSbr10XERxRCvLSGzzImhxeT+Nw5cXw4lyg06y+/i3Agp/0WUF+sFhXAnS4YQO4xe3SH18kOUzr7Mlyp1wPdL/jr+YfVyPk1sPbD1wErwXPLoJEf2XiCx7EdY7GhxPDlcNAd325PPCPr/SsC8MnPErQ/0dHcKOAPzYP0tGgM6NUmzFX2UouFPTAVfxaCDrL8dfujpbYZ5xFiSuVW+sDnWZlHthFhImQQitlBfpftyTprQz3GnMyHvTZAI0btc8CHZe+yhWYNqZvhTzXYzWaxYrX1DiNHygkWoVTpuPfdX1p2zYitCBSUbNHgE4DI/GkxS77JNDrKPG+bnI2ir12Vuf+cq0aspcPYjqKRZIByLJ5kEkX6ntafuOcVyIbt7w725nqBqblBX0w35TkPw70PtKHhvR3pZfmsZ4N7AZ+Dwk0U8NBX8poZE2m82dY20ofF6nHbUz3rrgFxTm6idwNg44jKw8Eiw4A0L7GUG8ycSaqMVzDxOnwUuetmeNOGulcH9goeveu5G4aMawef7VxRjlPn9M47vyJ9312ORSc9GUhPM3X1Xw+r9Tz435IIShjmJYX9EJ9K/I/mIenQJN8j6q3hbF2JJMcSbDQzrDcP0cQW37h7xT34yKKQVJiuehuKJXzHKf9GPdNj2sgdchDGr70mpcnrSyR8DQNI7Yg4J5h0LKKkFwRRxp7AHp8jEo9HHvk7AqwBRd45hk2kYk61YBqYX13aXvQ/r4LdJAUEmQdaB9a96UckNHXDLaXDLSjD9JrrR65lliSg33hh0BHXtALwDkyfeYWNEvKVhbqIO6FQt0HWtqo99xqb0kS2R7CfaBLiaLoGnT5ZraH93jQgAOJ7F5SC4pBvoAy0aLv69GdoHs7PTOqszpnQ7wLtLKSpAWOHrHf4vGgW+XuoM1vCcyEuBuAtj1sU/eC7j+dtHA1nYlJ8S7QeiW+gupt6vGgFTRyxW4GnKQtA6YDdUJdDwAwO4vrIe0pm+SiP/4u0Kq1KmcaTCvM8HDQoHWwU6M62FQbzJ64ZIFmEZRD4WQZ+DxB6FYzIuNBA3qZljPMIj0YtPyYnJUT9FlFUcBuU+dm+lPXQfeeWl6v0zq/06BIGT7CPaDll8jfVVYYESGAj30waGAFECeHCljki3WIRn68UzVga9tX5UU6iy/Rh+ZFQ0iKyGjQqVlY6nO22hrYYVkgQseafaAj/WvCBLxm8QpmF5zicwjO62j6Iolrd+BvlLSkENAul7OxOORGFYePVa+X2Lqhg80e0KqQ8c5MrxaxLo0emqH98Bp/AHt5OXvmuzEbNWI8aGCShTUAhtOoZgNBJdzOekCrj8c9qge+IlWOpUmLBuqx8Zi4n4eY19xFb78Xs+n1ZkkyEjSoMKLfA1xpwxI/GnQ2AjReGEhAuq/XtfWUOFJzlBZ2d28UWi00poP+7z/+fgBpeUArO6Fe4+pC85mg8ew5a/06Rxo0rJcsvcYMu2MYckLoekMJW/vKq3kYfjvp0TsctIodg9ZSvX+i3/UTgXaMfpGkwCfer529PR/lrp290CUXcdoW7EOH/v7x9/B4/Pa7GBX3gQZdXFVSwG4b70ZgJiwln2Gj9+5r+kiqNWZidimoUt9YmRNzoE/yfT93h2AmtuH8dTZbHn+vADccNDDHEJJyqfQhLVgDC0SoCznO67B8diEQK7fLMd4frFVWdpmlJRYj8qPvw6JWibXdYRApmIe7/p/XcM5z4wathrBIA6a2ZI6Xe3SHBfYmXLNqgQ+Ep9l91LovYUR+4gPWP+kOnT3dQxI0WMlnsOYtv3HAL+FSvQ4KGvZPtbktIEXYxX14zxDElNDR4Bkcn8ci5Ex9l5o48ow6zl19bdaNE3OQ5I5yXwSKfzznoOeDoBcwd/g4n9ajfDho0EQ4eq7xiM5jrxaOiIFnPSNWo3NOmmfPFAfiGVCAeTiG2/6fjTAdz07QhddM2XQeDnrYkR7jalOBMV7owsAhSYm5c7f31nHwysPjCVSbMNwul9tvjLcH9HqYs/7BPhw0DDfjQXwQdjr701GjMTAhM0zKMPtm4Ngjak5tOy/6WxhW/E8n6HIMaFiRHh/4bwYqLHQoB5ZHAA/KCZpjTgt3F5GNZY3U7vjXv/5nI/6ioJGWxP6q8JTVh/R40DDcjFjpFNiDodGUGE0Igu4wH/rS9JiN+zjToJLKtgt0DcbrbKlzBXjso0HPSpAJ66OLc7RCt6jPvR4yHZ3LRo+36Mir4Hzf2oAsSYZBA9+qXBt6h9MAVLjg8aC1+TOl/pbrHC3uWRQ1yJMcQ4ni+XJaauObIHkn51E1GgYukHznyDf9CaD7uT7qPaNWvWjaBPCMVklJYMaf1wUsMOs95BTc+OqZUHk351GgCz810COT3eOhLngn+6seAK1NsOyjOG22fl9ndI01OA5awjRgUbXo2nTXrtP1ftG4Oyw9aLVCO/UNFt7PWQ/846BhM4T5jeC89LwGJzkSYrMcAg3NtHquFiwiWg730hiwWfvWVEqt3nRFoIKnma/9/wDnMaAbUGPRBM62zRuctouxHATttZrsRn1Uw/CMzav18F1+U8MBvmYQD/sNKSOJCdroD8DWGO/9Ii7sJ4EeAGAGHmr/tHWjv5GrpRneAiUB2k/ZnI6nN0e2ZwZoagRM0HBWGz41AhZFIR77OaBn7klY3fHG+OCam8dtSEw/WP7pbQYN6yR1Yuvdlti5XgcCTAUKOrcNgykwI4gj+jTQ/aIsbLyEJIG9VijLzfVb6nJrTZ2i4J8zg4cGT8bKQlP90K9KkXryBujsJqfl31x5W6s1fDdmXRY3VxsomzAE9M1zEibHxku0TlOOTyJIL9cISTsqWmdz5m0GXe6qXMIZblNMWVd4AGyGgF6DaS/uzJlTY1Js1owuZK7viJRErtp+hUQfDY/6bUDd02L6NbaLQ5mzi+mGdWXtm7HkbQWc/sBWgv4LfptuKmjjgS+z+hlFV6WO3VCYrjgZvnrAryEB3kwB0M6lrDdlc2iQbij29SsrLrx+SgfHYT03EvT/Fzn9Jkh+LYprCaXA0i6gc0zu19dAM+iJJ8RzufqbjSx413LwlXZfdtfjgWbQ21MRtqPq/yiJP1RLnY4ftdnNT6hywG64x4U7vfV1+ltF/18n/sVJtC3EFy58CbVDBtobiIw32w3vrtSJexy+V4F4d19J6VAgZaxRvSReimw06Au3hTOHjeZBvxFrFbla4gVNv5wvbKJdY9AkKMo+5u2ci2Zp4QfNnLvB1Uu/sNAIDbn2FiMtbuPJNF7QLH7/lbsr6FJD2QLm9yxq93WvaXwf9f+WlUNynsLs9e236rSSgsHC180WnnrtX4j+XYGLKnVgKy9DtaGnT3o4crvSdaqkByDeYVNVK/Mq6+GI7ZBt1n50HWyIL47BShOt8rvQod/4S1QvxomdfL/q5Uk/1RfOkm0bApKgHas5DUSc5GWoeFJb7WAV2pqv1DN2xyfkiicreGzbDtVmxVGUxXH87Ff8vO5Ly7P2/JI4PZhd+ISKv+22o2ScEKD7U/o5BnreHQxfNNDdAQa6CsVlmDbscVop8XvM3Kkw/NbMBX+GHaW3+uAQNAmwveJM0aiUGzSbgYI3hX7Qlf0SAvRWnjJq9MdBr0JQYF7Q/UVsT6M3DDMO2hr8UlUv9f78CoyNe0GzXhHuRCvTYVDbKpiY6XhTp9TbfR/o1yeRB20oo7LywDNKW4R5+GRnsZcN2m4O5YzJMtEqbt4pEpszaTPGaY11eR18l2rcg4k3XFua5XAr/l5yZj2k1Xazk6K3iVNPq83uVUqe+RBodhJ+NeDwaStUHUP1zb3x/79UW13YUKo9nsvmLcXlrbQ379zTuSBFCvf+TA/GAhbk+YO9QgYaegQn9tbYoCSvZvOddebDoGnlDFdzitVMKnwzjzzRYBrPot58uhSriWFy5KvrsFyDG9ovfA/MPbBm/Uzf7v6yxpyU1FehQS4YaECO1Vp0SJKfmiOO2odBb+lly2NoWFh2j4aSpd4b6aP83xiJKk1/kYmpNwjmrphCBUE2Aej9jn4Zru1ZsKGVwaCJDXprf8ZCb+6K9GHQlPCJpQqfjIBeyRowt0/63pF5BWOd5ivWN+FeomvTB39oj2bCAr1yVmh+CmnZPw56x5NnFgR4eAhoVo9PMwHa6ZibYjDIP8eNRRYYaDFZ0VjlKlrC4c3AbdDsQIVd/OIug4+CXonbzGts0Nxw9WZbIR8nNsNtZNAHAy0nI5oROjaygE/A0WSBXj6hoHtgS08ZcNBLpVGg2VU9zlejEE3Q8YYVMy3L1T2N4UwuHhjBY4aDlhPd0eXEY+YxW6Bfmec0N7UTp/DX444fuIH5JwOgK9UGHvWMsHvmL0Ksrxo+0Qt4Y9F5oCehqtp6TAmbBDduKmMH+mIec9Ro7nGMeawFeufoCijQ6PsID1vvXwyCZr4d/e9WNwdWh4U9b6Pus3M5d89IZLGlUZNzMdDKRmvmh090HzNtxgK9cXR9x4E27xoA/QZO8OZQtLRorEOe3aBd8BA3a/Tp0WgzjYLe2/vvytIbZfpdoH9MjT5CV4Nd9Rv8CzyQoZTR2s1cCwNI1E6zvecbQQwPXqGg6TbsxiTimiBW2yUH6NBjo32g77PRO61x3TCrzP8yazTDCjpL2643aYdC5lYiQhfuCSMQdaF+dEeqbRptAiFbgOOaUWbdjjeG6De49PQTuNcRGwf8oE+hVqZPsBy51yGdmF01V14Hz/tyJ4Ixm7cV/4acwwt8mYNjLrRSG437XcIsGG+gZ5h75/HhhkEbF/tBm+aGgeYenh3r2Ph9uq3ne2Pim2/b2yFD0a2xiDNUJ8VNkdmBccrusLy44wieEMMI0BahLdru8rwg93hyJhL0+tZ8iaiXNI+LDPbX+QLc5Oy/DCRugT5pplJT9cEu+Bb/SF7M9pP9fQJpIbGOF/MxQsfBAIjot7hJq0ifvw8i7EYxqiGkT7ZAe77QIfvtAr1Dy441fk9zWZfnT6AgnbEOJ+gRkSZB2mlYU0cP0JDgfMeaORs0/0KfMGPHXhWzg17QMWr3WQXdgF778kV5eDbo3ZPRS9c1bKNngLTDBru62rpawfmOXwNHQIv+bfVq2YidOLUzT3lBi9iENuPgFamfW1X1Ta9juZ2D72lp6HVzgp+DW5I03ogp0+GZpMv3+7hvLwQEtMAShoYfPQMdY/OUH/SrGGqcH8UMjBhrIXlE602mBNxy4ZVsVBZBCyoM/OBggNicIsHNq1jq6pnFUZL76zMOesaH57R2il+xQk4NDs6qwXNwEz1vzsNQwXA01iEt/crot0re2HiFLrEGgKB7VMX9zppdF9DZrU75Ug1HQTmFgo5XVu9WXnGyT40Abc5gCOcn1ODylnjnmG4QiuFKs0aL02MCp2JVC759Uv87NoF7xaJYQpCU93EWKzXMirAxJyqpKzZH8xQFTSufDjoMFWjzibyyWmBYdlb4TKXuBP8CzBrN9DJyzKUUzjJKK07dtleY5/HzfeVTmQW0O667anW0bbTz1JL+D1ZQegnok8821fHFjKBYTVcljldWtOVltZXZPNlnj9Xooa3Zga+Ic25xh0tsx0SGAyaTmBY8kI/9jJ/7JrHB+o/5pfFfQ/LHsJIC/0FSS3IvWWtp/ySf5GaOIyu12C3yA+b5q0ssESfJcFRU7kA9mY0PSP74mOO3baVisZUWYYsyJt2rgxzcDg5uv1ju2UuQn4CbNEprWamT6IKjXqh6P1Xn71AtK3WSI/VV/gpDVxIj9+GdhEtt6URIbuxio37swt7dadLdUj/Rov2aS9wqzMbPsU/6mMBvO/UbplNLnNby1wHG+H+TxqnfC1ViDc7ZuoTop8jGA9X/jIi2BENitn8aatJ3CaAWmjB/jtJS+zkR9IfOJj1EqgkktrM36ZGKF0W/p2QSXCdP47P13uD72096uMbuJTlp0qRJkyb9xPofPY4yhwxqiDsAAAAASUVORK5CYII=" alt="Aetos Techlabs"><div><h1>Aetos Smart Patient Room</h1><p>Digital twin of a rehab centre room, as the nurse station sees it</p></div>
+<button class="main" id="tour">Play the walk-through</button></div></header>
+
+<main>
+<div class="top">
+  <div class="stage">
+    <div class="tag"><b class="num" id="clock">00:00:00</b><span id="mode">Room 1, simulated</span></div>
+    <svg id="room" viewBox="-440 -215 900 705" role="img" aria-label="Drawing of the patient room, updated live"></svg>
+    <div class="cap" id="cap" role="status" hidden></div>
+  </div>
+  <aside class="side" aria-label="Alerts"><h2>Alerts</h2><div id="alerts" aria-live="polite" style="display:grid;gap:12px"></div><h3 style="margin-top:14px">Alert history</h3><div class="scroll"><table id="hist"></table></div></aside>
+</div>
+<div class="now" id="now"></div>
+
+<div class="wrap play">
+  <div class="row" id="acts"><b>Make something happen</b></div>
+  <div class="row">
+    <button id="pause">Pause</button>
+    <label class="row"><b>Speed</b><select id="speed"><option value="1">Real time</option><option value="5">5 times faster</option><option value="20">20 times faster</option><option value="60">60 times faster</option></select></label>
+    <label class="row" style="flex:1 1 340px"><b>Replay</b><input type="range" id="replay" min="0" max="1" value="1"></label>
+    <button id="live" disabled>Back to live</button><button id="reset">Start again</button>
+  </div>
+  <p id="msg" role="status" style="min-height:1.5em;font-weight:600"></p>
+</div>
+
+<div class="wrap">
+<section><h2>Bedside screen, staff phone and automations</h2><p>All of them run on the same twin as the nurse station. The phone is drawn here; no real phone is messaged.</p>
+<div class="screens">
+  <div><h3>Bedside screen</h3><div class="tablet"><div><p class="num" id="bedclock" style="font-size:22px"></p><button id="callbtn">Call nurse</button><p id="calltext" style="font-size:18px;min-height:3em"></p></div></div></div>
+  <div><h3>Staff phone</h3><div class="phone"><div><p class="num" id="phoneclock"></p><div id="push" style="display:grid;gap:10px"></div></div></div></div>
+  <div class="auto" id="auto"></div>
+</div></section>
+
+<section><h2>Trends</h2><p>The last hour of simulated readings. Shown for staff to read; the system raises no alert from them and does not diagnose.</p><div class="trends" id="trends"></div>
+<details style="margin-top:16px"><summary>Show the trends as a table</summary><div class="scroll"><table id="ttable"></table></div></details></section>
+
+<section class="two"><div><h2>What is working software, and what is simulated</h2>
+<ul><li><b>Working:</b> the room twin, fall and nurse call alerts, accept and confirm, passing on unanswered alerts, washroom light and fan control, silent sensor handling, trends, history and replay.</li>
+<li><b>Simulated:</b> the resident, the nurse, and every sensor reading. No sensor hardware, wrist band, gateway or phone is connected.</li>
+<li><b>Not done yet:</b> detecting a fall from a real room sensor. Here the simulated sensor reports the posture directly.</li>
+<li>The twin refuses any message that is not marked as simulated. Refused so far: <b id="rej">0</b>.</li>
+<li>Reloading the page starts a new run. Nothing is stored or sent.</li></ul></div>
+<div><h2>Sensors</h2><table id="sensors"></table><details id="fd"><summary>Show the sensor messages arriving now</summary><pre id="feed" tabindex="0"></pre></details></div></section>
+</div>
+</main>
+<script>
+/* Aetos Smart Patient Room, software prototype.
+ *
+ * Two parts that only talk through messages:
+ *   Simulator  stands in for the room: resident, nurse, air, lights. Emits sensor messages.
+ *   Twin       knows nothing but the messages it receives. Holds the room state, raises
+ *              alerts, runs the automations and sends commands back.
+ *
+ * Every message carries simulated:true. The twin refuses any message that does not.
+ * Times are simulated milliseconds counted from midnight of day 0.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.RoomTwin = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN;
+
+  // every: how often the sensor reports, in seconds
+  const SENSORS = {
+    radar:    { name: 'Room sensor (no camera)', every: 1 },
+    call:     { name: 'Bedside screen',          every: 5 },
+    vitals:   { name: 'Wrist band',              every: 5 },
+    washroom: { name: 'Washroom motion',         every: 2 },
+    light:    { name: 'Washroom light',          every: 5 },
+    climate:  { name: 'Room temperature',        every: 15 },
+    fan:      { name: 'Room fan',                every: 5 },
+    badge:    { name: 'Nurse badge',             every: 1 },
+  };
+  const STALE_AFTER = 4;            // missed reports before a sensor counts as silent
+
+  const DEFAULTS = {
+    fallSec: 4,                     // seconds on the floor before the alert
+    escalateSec: 120,               // unanswered alerts go to the supervisor
+    lightOffSec: 60,                // washroom light stays on after the last movement
+    fanOn: 27, fanOff: 25.5,        // room fan, °C
+  };
+
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const round = (v, d = 0) => Math.round(v * 10 ** d) / 10 ** d;
+  const clock = t => {
+    const s = Math.floor(t / SEC) % 86400;
+    return [s / 3600, (s % 3600) / 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':');
+  };
+  function rng(seed) {
+    return () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* ---------- Simulator ---------- */
+
+  const BED = [2.2, 4.1], EDGE = [2.9, 5.25], BEDSIDE = [3.1, 5.9], AISLE = [5.2, 5.4],
+        WASH_OUT = [6.4, 3.6], WASH_DOOR = [6.4, 1.7], TOILET = [8.4, 1.6],
+        DOOR = [0.6, 7.1], ENTRY = [2.4, 6.7];
+  const inWashroom = p => p.x > 7 && p.y < 3;
+
+  class Simulator {
+    constructor({ seed = 7, start = 21 * HOUR, send }) {
+      this.rand = rng(seed);
+      this.t = start;
+      this.send = send;
+      this.seq = 0;
+      this.last = {};
+      this.unplugged = new Set();
+      this.resident = { x: BED[0], y: BED[1], posture: 'lying', queue: [] };
+      this.nurse = { x: DOOR[0], y: DOOR[1], present: false, queue: [] };
+      this.call = false;
+      this.light = false;
+      this.fan = false;
+      this.temp = 25;
+      this.hot = false;
+      this.v = { hr: 71, resp: 15 };
+    }
+
+    /* what the presenter can make happen; returns false when it makes no sense right now */
+    act(name) {
+      const r = this.resident, inBed = r.posture === 'lying' && !r.queue.length;
+      const getUp = [{ pose: 'sitting', at: EDGE, for: 6 }, { pose: 'standing', at: BEDSIDE, for: 2 }];
+      const toWashroom = [{ go: AISLE }, { go: WASH_OUT }, { go: WASH_DOOR }, { go: TOILET }];
+      const down = { pose: 'floor', for: Infinity };
+      switch (name) {
+        case 'washroom':
+          if (!inBed) return false;
+          r.queue = [...getUp, ...toWashroom, { pose: 'standing', for: 90 }, ...this.wayBack(TOILET)];
+          return true;
+        case 'fall':
+          if (r.posture === 'floor' || inWashroom(r)) return false;
+          r.queue = ['lying', 'sitting'].includes(r.posture) ? [...getUp, { go: AISLE }, down] : [down];
+          return true;
+        case 'fallwash':
+          if (r.posture === 'floor') return false;
+          if (inWashroom(r)) r.queue = [down];
+          else if (inBed) r.queue = [...getUp, ...toWashroom, { pose: 'standing', for: 5 }, down];
+          else return false;
+          return true;
+        case 'call':
+          if (this.call) return false;
+          this.call = true; this.last.call = -Infinity;
+          return true;
+        case 'heat':
+          if (this.hot) return false;
+          this.hot = true;
+          return true;
+        case 'nurse': return this.sendNurse();
+        default: throw new Error('Unknown action ' + name);
+      }
+    }
+
+    unplug(key) { this.unplugged.add(key); }
+    plugIn(key) { this.unplugged.delete(key); this.last[key] = -Infinity; }
+
+    /* commands coming back from the twin */
+    command(cmd) {
+      if (cmd.topic === 'light/set') { this.light = cmd.data.on; this.last.light = -Infinity; }
+      if (cmd.topic === 'fan/set') { this.fan = cmd.data.on; this.last.fan = -Infinity; if (!this.fan) this.hot = false; }
+      if (cmd.topic === 'call/reset') { this.call = false; this.last.call = -Infinity; }
+    }
+
+    wayBack([x, y]) {
+      const path = [];
+      if (x > 7 && y < 3) path.push({ go: WASH_DOOR });
+      if (y < 3.5) path.push({ go: WASH_OUT });
+      if (x > 4.4) path.push({ go: AISLE });
+      return [...path, { go: BEDSIDE }, { pose: 'sitting', at: EDGE, for: 5 }, { pose: 'lying', at: BED, for: 0 }];
+    }
+
+    sendNurse() {
+      const c = this.nurse, r = this.resident;
+      if (c.present) return false;
+      const near = () => [r.x + 0.7, r.y + 0.5];
+      const push = (...steps) => c.queue.splice(1, 0, ...steps);   // right after the running step
+      Object.assign(c, { x: DOOR[0], y: DOOR[1], present: true });
+      c.queue = [
+        { wait: 2 }, { go: ENTRY },
+        { run: () => {
+          if (r.posture === 'lying') return;
+          const route = inWashroom(r) ? [{ go: AISLE }, { go: WASH_OUT }, { go: WASH_DOOR }] : [];
+          push(...route, { follow: near, until: () => Math.hypot(c.x - near()[0], c.y - near()[1]) < 0.1 },
+            { wait: r.posture === 'floor' ? 12 : 3 },
+            { run: () => {
+              if (r.posture === 'lying') return;
+              if (r.posture === 'floor') r.posture = 'standing';
+              r.queue = this.wayBack([r.x, r.y]);
+              push({ follow: near, until: () => r.posture === 'lying' });
+            } });
+        } },
+        { go: [3.4, 6.0] }, { wait: 25 }, { go: ENTRY }, { go: DOOR }, { run: () => { c.present = false; } },
+      ];
+      return true;
+    }
+
+    move(who, speed, dt) {
+      const step = who.queue[0];
+      if (!step) return;
+      const walk = ([tx, ty]) => {
+        const dx = tx - who.x, dy = ty - who.y, d = Math.hypot(dx, dy), m = speed * dt;
+        if (d <= m) { who.x = tx; who.y = ty; return true; }
+        who.x += dx / d * m; who.y += dy / d * m;
+        return false;
+      };
+      if (step.run) { step.run(); who.queue.shift(); return; }
+      if (step.go) {
+        if (who === this.resident) who.posture = 'walking';
+        if (walk(step.go)) who.queue.shift();
+        return;
+      }
+      if (step.follow) { walk(step.follow()); if (step.until()) who.queue.shift(); return; }
+      if (step.left === undefined) {
+        step.left = step.pose ? step.for : step.wait;
+        if (step.pose) who.posture = step.pose;
+        if (step.at) [who.x, who.y] = step.at;
+      }
+      step.left -= dt;
+      if (step.left <= 0) who.queue.shift();
+    }
+
+    step(ms) {
+      const dt = ms / SEC, n = () => (this.rand() - 0.5) * Math.sqrt(dt);
+      const ease = (v, target, tau) => v + (target - v) * (1 - Math.exp(-dt / tau));
+      this.t += ms;
+      this.move(this.resident, 0.45, dt);
+      this.move(this.nurse, 1.1, dt);
+      this.temp = ease(this.temp, this.fan ? 24.8 : this.hot ? 31 : 25, 300) + n() * 0.02;
+      const target = { lying: [70, 15], sitting: [78, 17], standing: [87, 18], walking: [95, 20], floor: [106, 22] }[this.resident.posture];
+      this.v.hr = clamp(ease(this.v.hr, target[0], 25) + n() * 0.9, 40, 180);
+      this.v.resp = clamp(ease(this.v.resp, target[1], 40) + n() * 0.2, 6, 40);
+
+      for (const key in SENSORS) {
+        if (this.unplugged.has(key)) continue;
+        if (this.t - (this.last[key] ?? -Infinity) < SENSORS[key].every * SEC) continue;
+        this.last[key] = this.t;
+        this.send({ seq: ++this.seq, topic: key, ts: this.t, simulated: true, data: this.read(key) });
+      }
+    }
+
+    read(key) {
+      const r = this.resident, c = this.nurse;
+      switch (key) {
+        case 'radar':    return { posture: r.posture, x: round(r.x, 2), y: round(r.y, 2) };
+        case 'call':     return { pressed: this.call };
+        case 'vitals':   return { hr: round(this.v.hr), resp: round(this.v.resp) };
+        case 'washroom': return { motion: inWashroom(r) || (c.present && inWashroom(c)) };
+        case 'light':    return { on: this.light };
+        case 'climate':  return { temp: round(this.temp, 1) };
+        case 'fan':      return { on: this.fan };
+        case 'badge':    return { present: c.present, x: round(c.x, 2), y: round(c.y, 2) };
+      }
+    }
+  }
+
+  /* ---------- Twin ---------- */
+
+  /* test() returns true, false, or null when the sensor it needs is silent.
+     null never opens an alert and never ends one: the twin does not guess. */
+  const RULES = [
+    { id: 'fall', level: 'urgent', hold: cfg => cfg.fallSec,
+      test: w => w.val('radar', d => d.posture === 'floor'),
+      title: w => inWashroom(w.state.radar) ? 'Fall in the washroom' : 'Fall in the room',
+      detail: 'The room sensor sees a person on the floor.' },
+    { id: 'call', level: 'urgent', hold: () => 0,
+      test: w => w.val('call', d => d.pressed),
+      title: () => 'Nurse call', detail: 'Called from the bedside screen.' },
+  ];
+  for (const key in SENSORS) RULES.push({
+    id: 'silent-' + key, level: 'check', hold: () => 0,
+    test: w => w.seen[key] !== undefined && !w.fresh(key),
+    title: () => `${SENSORS[key].name}: no signal`,
+    detail: 'No reading is arriving, so the twin shows no value and does not guess one.',
+  });
+
+  class Twin {
+    constructor({ config = {}, onCommand = () => {} } = {}) {
+      this.cfg = { ...DEFAULTS, ...config };
+      this.onCommand = onCommand;
+      this.now = 0;
+      this.state = {};
+      this.seen = {};
+      this.alerts = [];
+      this.pending = {};
+      this.dismissed = new Set();   // false alerts: stay quiet until the condition ends
+      this.mode = { light: 'auto', fan: 'auto' };
+      this.lastMotion = null;
+      this.log = [];
+      this.feed = [];
+      this.history = [];
+      this.frames = [];
+      this.accepted = 0;
+      this.rejected = 0;
+      this.nextId = 1;
+    }
+
+    ingest(msg) {
+      const ok = msg && msg.simulated === true && Object.hasOwn(SENSORS, msg.topic) && msg.data
+        && Number.isFinite(msg.ts) && !(msg.ts < this.seen[msg.topic]);
+      if (!ok) { this.rejected++; return false; }
+      this.accepted++;
+      this.now = Math.max(this.now, msg.ts);
+      this.state[msg.topic] = msg.data;
+      this.seen[msg.topic] = msg.ts;
+      if (msg.topic === 'washroom' && msg.data.motion) this.lastMotion = msg.ts;
+      this.feed.push(msg);
+      if (this.feed.length > 60) this.feed.shift();
+      return true;
+    }
+
+    fresh(key) { return this.seen[key] !== undefined && this.now - this.seen[key] <= STALE_AFTER * SENSORS[key].every * SEC; }
+    val(key, fn) { return this.fresh(key) ? fn(this.state[key]) : null; }
+    open() { return this.alerts.filter(a => a.closedAt === null); }
+    note(text) { this.log.push({ t: this.now, text }); if (this.log.length > 300) this.log.shift(); }
+
+    tick(now) {
+      this.now = Math.max(this.now, now);
+      for (const rule of RULES) {
+        const alert = this.open().find(a => a.rule === rule.id), hit = rule.test(this);
+        if (hit === null) { delete this.pending[rule.id]; continue; }
+        if (!hit) {
+          delete this.pending[rule.id];
+          this.dismissed.delete(rule.id);
+          if (alert && alert.endedAt === null) {
+            alert.endedAt = this.now;
+            if (alert.level === 'check') this.close(alert, 'Signal is back');
+          }
+        } else if (alert) {
+          alert.endedAt = null;                       // it happened again before anyone closed it
+        } else if (!this.dismissed.has(rule.id)) {
+          this.pending[rule.id] ??= this.now;
+          if (this.now - this.pending[rule.id] >= rule.hold(this.cfg) * SEC) this.raise(rule);
+        }
+      }
+      for (const a of this.open())
+        if (a.level === 'urgent' && a.acceptedAt === null && a.escalatedAt === null && this.now - a.raisedAt >= this.cfg.escalateSec * SEC) {
+          a.escalatedAt = this.now;
+          this.note(`${a.title}: nobody accepted it, passed to the supervisor.`);
+        }
+      this.automate();
+      this.record();
+    }
+
+    raise(rule) {
+      delete this.pending[rule.id];
+      const a = { id: this.nextId++, rule: rule.id, level: rule.level, title: rule.title(this), detail: rule.detail,
+        raisedAt: this.now, acceptedAt: null, escalatedAt: null, endedAt: null, closedAt: null, outcome: null };
+      this.alerts.push(a);
+      if (this.alerts.length > 200) this.alerts.splice(this.alerts.findIndex(x => x.closedAt !== null), 1);
+      this.note(`${a.title}: alert raised.`);
+    }
+
+    close(a, outcome) {
+      a.closedAt = this.now;
+      a.outcome = outcome;
+      this.note(`${a.title}: closed. ${outcome}.`);
+    }
+
+    /* a member of staff takes the alert */
+    accept(id) {
+      const a = this.open().find(x => x.id === id);
+      if (!a || a.acceptedAt !== null) return false;
+      a.acceptedAt = this.now;
+      this.note(`${a.title}: accepted by the nurse.`);
+      return true;
+    }
+
+    /* a member of staff confirms the response; the twin never closes a fall or a call itself */
+    confirm(id, { falseAlert = false } = {}) {
+      const a = this.open().find(x => x.id === id);
+      if (!a || a.acceptedAt === null) return { ok: false, why: 'Accept the alert first.' };
+      if (a.rule === 'fall' && a.endedAt === null && !falseAlert) return { ok: false, why: 'The room sensor has not seen the resident get up yet.' };
+      if (a.endedAt === null) this.dismissed.add(a.rule);
+      if (a.rule === 'call') this.onCommand({ topic: 'call/reset', simulated: true, data: {} });
+      this.close(a, falseAlert ? 'False alert' : 'Resident helped');
+      return { ok: true };
+    }
+
+    /* washroom light and room fan; a silent sensor leaves the switch as it is */
+    automate() {
+      const want = {
+        light: this.val('washroom', d => d.motion || (this.lastMotion !== null && this.now - this.lastMotion < this.cfg.lightOffSec * SEC)),
+        fan: this.val('climate', d => d.temp >= this.cfg.fanOn ? true : d.temp <= this.cfg.fanOff ? false : null),
+      };
+      for (const key of ['light', 'fan']) {
+        const mode = this.mode[key], target = mode === 'auto' ? want[key] : mode === 'on';
+        const is = this.val(key, d => d.on);
+        if (target === null || is === null || is === target) continue;
+        this.onCommand({ topic: key + '/set', simulated: true, data: { on: target } });
+        this.state[key] = { on: target };             // confirmed by the next report
+        this.note(`${SENSORS[key].name} turned ${target ? 'on' : 'off'} ${mode === 'auto' ? 'automatically' : 'by staff'}.`);
+      }
+    }
+    setMode(key, mode) { this.mode[key] = mode; }
+
+    /* what a screen needs to draw the room at one moment */
+    view() {
+      const s = {};
+      for (const k in SENSORS) s[k] = this.fresh(k) ? { ...this.state[k] } : null;
+      return { t: this.now, s, alerts: this.open().map(a => ({ ...a })) };
+    }
+
+    record() {
+      const f = this.frames[this.frames.length - 1];
+      if (!f || this.now - f.t >= 2 * SEC) {
+        this.frames.push(this.view());
+        if (this.frames.length > 3600) this.frames.shift();       // two hours
+      }
+      const h = this.history[this.history.length - 1];
+      if (!h || this.now - h.t >= 15 * SEC) {
+        this.history.push({ t: this.now, hr: this.val('vitals', d => d.hr), resp: this.val('vitals', d => d.resp), temp: this.val('climate', d => d.temp) });
+        if (this.history.length > 240) this.history.shift();      // one hour
+      }
+    }
+  }
+
+  /* a simulator and a twin wired together, as JSON messages both ways */
+  function createRoom(options = {}) {
+    const wire = m => JSON.parse(JSON.stringify(m));
+    let sim;
+    const twin = new Twin({ config: options.config, onCommand: c => sim.command(wire(c)) });
+    sim = new Simulator({ seed: options.seed, start: options.start, send: m => twin.ingest(wire(m)) });
+    return {
+      sim, twin,
+      advance(ms) {
+        for (let left = ms; left > 0; left -= 500) { sim.step(Math.min(500, left)); twin.tick(sim.t); }
+      },
+    };
+  }
+
+  return { createRoom, Simulator, Twin, SENSORS, DEFAULTS, clock, SEC, MIN, HOUR };
+});
+
+</script>
+<script>
+{
+const { createRoom, SENSORS, DEFAULTS, clock, SEC, MIN, HOUR } = RoomTwin;
+const $ = id => document.getElementById(id);
+const hm = t => clock(t).slice(0, 5);
+const put = (el, html) => { if (el.__h !== html) { el.innerHTML = html; el.__h = html; } };
+
+/* ---- state ---- */
+let room, speed = 1, paused = false, replayAt = null, tour = null, why = {}, shown;
+function start() {
+  room = createRoom({ start: 21.25 * HOUR });
+  room.advance(HOUR);                         // an hour of history, so the trends are not empty
+  replayAt = null; why = {}; shown = {};
+  say('');
+}
+let saying;
+const say = text => { clearTimeout(saying); $('msg').textContent = text; saying = setTimeout(() => { $('msg').textContent = ''; }, 8000); };
+const view = () => replayAt === null ? room.twin.view() : room.twin.frames[replayAt];
+
+/* ---- the room, drawn in isometric projection ---- */
+const S = 50, P = (x, y, z = 0) => [(x - y) * 0.866 * S, (x + y) * 0.5 * S - z * S];
+const pts = list => list.map(p => P(...p).map(n => n.toFixed(1)).join()).join(' ');
+const poly = (list, fill, extra = '') => `<polygon points="${pts(list)}" fill="${fill}" ${extra}/>`;
+const box = (x, y, z, w, d, h, [top, left, right], extra = '') =>
+  poly([[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]], left, extra) +
+  poly([[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]], right, extra) +
+  poly([[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]], top, extra);
+const text = (x, y, z, cls, s, anchor = 'middle', id = '') => { const [a, b] = P(x, y, z); return `<text x="${a}" y="${b}" class="${cls}" text-anchor="${anchor}" ${id && `id="${id}"`}>${s}</text>`; };
+const wood = ['#d9a873', '#b98451', '#a37142'], white = ['#fff', '#dfe4f1', '#c8d0e4'];
+
+function drawRoom() {
+  let tiles = '';
+  for (let i = 1; i < 10; i++) tiles += `<polyline points="${pts([[i, 0], [i, 8]])}" fill="none" stroke="#c3cbe0"/>`;
+  for (let i = 1; i < 8; i++) tiles += `<polyline points="${pts([[0, i], [10, i]])}" fill="none" stroke="#c3cbe0"/>`;
+  const [fx, fy] = P(4.7, 3.4, 3.5), [rx, ry] = P(0, 0, 3.1);
+  $('room').innerHTML =
+    box(-0.15, -0.15, -0.25, 10.3, 8.3, 0.25, ['#d8deed', '#17245a', '#121c48']) + tiles +
+    poly([[0, 0, 0], [0, 8, 0], [0, 8, 3.4], [0, 0, 3.4]], '#e9edf7') + poly([[0, 0, 0], [10, 0, 0], [10, 0, 3.4], [0, 0, 3.4]], '#f7f9fe') +
+    poly([[0, 6.5, 0], [0, 7.7, 0], [0, 7.7, 2.4], [0, 6.5, 2.4]], '#b98451') + poly([[0, 7.4, 1.05], [0, 7.55, 1.05], [0, 7.55, 1.2], [0, 7.4, 1.2]], '#f4d9b4') +
+    poly([[2.4, 0, 1.2], [5.6, 0, 1.2], [5.6, 0, 2.9], [2.4, 0, 2.9]], '#1b2a66') + poly([[3.95, 0, 1.2], [4.05, 0, 1.2], [4.05, 0, 2.9], [3.95, 0, 2.9]], '#fff') +
+    `<circle cx="${P(4.9, 0, 2.45)[0]}" cy="${P(4.9, 0, 2.45)[1]}" r="11" fill="#f3efcf"/>` +
+    // washroom
+    poly([[7, 0], [10, 0], [10, 3], [7, 3]], '#b9c6e2', 'id="washfloor"') +
+    box(8.2, 0.1, 0, 0.9, 0.35, 1.1, white) + box(8.3, 0.4, 0, 0.7, 0.75, 0.5, white) +
+    `<polygon id="glow" points="${pts([[7, 0, 3.4], [10, 0, 3.4], [10, 3], [7, 3], [7, 0]])}" fill="#ffe9a3" opacity="0"/>` +
+    // bed side of the room
+    box(0.25, 2.1, 0, 0.8, 0.75, 0.8, wood) + box(0.45, 2.3, 0.8, 0.1, 0.4, 0.5, ['#141b3a', '#141b3a', '#4bb7d8']) +
+    box(0.1, 3, 0, 0.18, 2.2, 1.5, ['#5f7fd0', '#3f5cb0', '#4a68bd']) +
+    box(0.3, 3.05, 0.15, 4.1, 2.1, 0.4, ['#aab4cf', '#8793b5', '#75819f']) + box(0.3, 3.05, 0.55, 4.1, 2.1, 0.25, white) +
+    box(0.45, 3.5, 0.8, 0.8, 1.2, 0.14, ['#fff', '#e6eaf5', '#d6ddee']) +
+    `<g id="lying"></g><g id="back"></g>` +
+    // washroom glass in front of anyone behind it
+    `<g opacity=".34">${poly([[7, 0, 0], [7, 1.1, 0], [7, 1.1, 2.3], [7, 0, 2.3]], '#7fb6dd')}${poly([[7, 2.3, 0], [7, 3, 0], [7, 3, 2.3], [7, 2.3, 2.3]], '#7fb6dd')}${poly([[7, 3, 0], [10, 3, 0], [10, 3, 2.3], [7, 3, 2.3]], '#7fb6dd')}</g>` +
+    `<polyline points="${pts([[7, 1.1, 0], [7, 1.1, 2.3], [7, 0, 2.3]])}" fill="none" stroke="#fff" stroke-width="2"/><polyline points="${pts([[7, 2.3, 0], [7, 2.3, 2.3], [7, 3, 2.3], [10, 3, 2.3], [10, 3, 0]])}" fill="none" stroke="#fff" stroke-width="2"/><polyline points="${pts([[7, 3, 0], [7, 3, 2.3]])}" stroke="#fff" stroke-width="2"/>` +
+    `<g id="front"></g>` +
+    // parallel bars for gait training
+    [5.9, 6.9].map(y => `<g stroke="#52608c" stroke-width="5" stroke-linecap="round" fill="none">${[6.2, 9.2].map(x => `<polyline points="${pts([[x, y, 0], [x, y, 1]])}"/>`).join('')}<polyline points="${pts([[6, y, 1], [9.4, y, 1]])}" stroke="#d9a873" stroke-width="7"/></g>`).join('') +
+    // ceiling fan, and the room sensor in the corner
+    `<g transform="translate(${fx} ${fy})"><line y1="-34" y2="-4" stroke="#fff" stroke-width="3"/><g transform="scale(1 .42)"><g id="fan">${[0, 120, 240].map(a => `<rect x="-9" y="-78" width="18" height="70" rx="8" fill="#c9d3ee" transform="rotate(${a})"/>`).join('')}<circle r="80" fill="none"/></g></g><circle r="8" fill="#fff"/></g>` +
+    `<circle cx="${rx}" cy="${ry}" r="12" fill="#fff" stroke="#8793b5" stroke-width="2"/><circle id="eye" cx="${rx}" cy="${ry}" r="5" fill="#1a8f5a"/>` +
+    text(0, 0, 3.85, 'lab', 'Room sensor, no camera') +
+    text(8.2, -0.2, 3.6, 'lab', 'Washroom', 'start') + text(8.2, -0.2, 3.25, 'lab2', '', 'start', 'lwash') +
+    text(4.7, 3.4, 4.35, 'lab2', '', 'middle', 'lfan') +
+    text(10.2, 6.6, -0.35, 'lab2', 'Parallel bars', 'start') + text(2.2, 8.3, -0.55, 'lab', 'Resident', 'end') + text(2.2, 8.3, -0.95, 'lab2', '', 'end', 'lbed');
+}
+
+const people = { resident: { skin: '#e0a47c', top: '#e8711c' }, nurse: { skin: '#c98d66', top: '#2aa3a0' } };
+function figure(key, posture) {
+  const { skin, top } = people[key];
+  if (posture === 'floor') return `<g><circle class="ring" r="52" fill="none" stroke="#ff5a6b" stroke-width="7"/><ellipse rx="40" ry="17" fill="#00000030" cy="5"/><rect x="-26" y="-13" width="60" height="22" rx="11" fill="${top}" transform="rotate(14)"/><circle cx="-34" cy="-14" r="12" fill="${skin}"/></g>`;
+  const h = posture === 'sitting' ? 34 : 58;
+  return `<g><ellipse rx="19" ry="8" fill="#00000035"/>${h > 40 ? '<path d="M-6 -2V-28M6 -2V-28" stroke="#33406f" stroke-width="9" stroke-linecap="round"/>' : ''}<rect x="-14" y="${-h - 4}" width="28" height="40" rx="12" fill="${top}"/><circle cy="${-h - 15}" r="12" fill="${skin}"/>${key === 'nurse' ? `<rect x="-3" y="${-h + 5}" width="6" height="14" fill="#fff"/><rect x="-7" y="${-h + 9}" width="14" height="6" fill="#fff"/>` : ''}</g>`;
+}
+const pos = {};
+function place(key, data, posture, snap) {
+  let g = pos[key]?.g;
+  if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); pos[key] = { g, x: data?.x, y: data?.y }; }
+  const p = pos[key];
+  if (!data || posture === 'lying') { g.remove(); p.x = undefined; return; }
+  const k = snap || p.x === undefined ? 1 : 0.14 * Math.min(speed, 6);
+  p.x = (p.x ?? data.x) + (data.x - (p.x ?? data.x)) * Math.min(1, k);
+  p.y = (p.y ?? data.y) + (data.y - (p.y ?? data.y)) * Math.min(1, k);
+  const layer = $(p.y < 3 ? 'back' : 'front');
+  if (g.parentNode !== layer) layer.append(g);
+  put(g, figure(key, posture));
+  const [x, y] = P(p.x, p.y, posture === 'sitting' ? 0.45 : 0);
+  g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+}
+function scene(v, snap) {
+  const { s } = v, r = s.radar;
+  place('resident', r, r?.posture, snap);
+  place('nurse', s.badge?.present ? s.badge : null, 'standing', snap);
+  const [hx, hy] = P(0.95, 4.1, 1.12);
+  put($('lying'), r?.posture === 'lying'
+    ? box(1.35, 3.25, 0.8, 2.9, 1.75, 0.3, ['#e8711c', '#c95c10', '#b5520d']) + `<circle cx="${hx}" cy="${hy}" r="14" fill="#e0a47c"/>`
+    : box(2.9, 3.25, 0.8, 1.35, 1.75, 0.16, ['#e8711c', '#c95c10', '#b5520d']));
+  $('glow').setAttribute('opacity', s.light?.on ? 0.42 : 0);
+  $('washfloor').setAttribute('fill', s.light?.on ? '#fff3c4' : '#8fa0c8');
+  $('fan').setAttribute('class', s.fan?.on && !paused && replayAt === null ? 'spin' : '');
+  $('eye').setAttribute('fill', r ? '#1a8f5a' : '#c2182b');
+  $('lwash').textContent = s.light ? `Light ${s.light.on ? 'on' : 'off'}` : 'Light: no signal';
+  $('lfan').textContent = s.fan ? `Fan ${s.fan.on ? 'on' : 'off'}` : 'Fan: no signal';
+  $('lbed').textContent = where(s);
+}
+const where = s => {
+  const r = s.radar;
+  if (!r) return 'Position unknown';
+  const wash = r.x > 7 && r.y < 3;
+  return { lying: 'In bed', sitting: 'Sitting on the bed', floor: wash ? 'On the washroom floor' : 'On the floor' }[r.posture] || (wash ? 'In the washroom' : 'Up and walking');
+};
+
+/* ---- alerts ---- */
+const stage = a => a.closedAt !== null ? 'Closed' : a.level === 'check' ? 'Check the sensor'
+  : a.acceptedAt === null ? (a.escalatedAt ? 'Not answered, passed to the supervisor' : 'Waiting for a nurse to accept')
+  : a.rule === 'fall' && a.endedAt === null ? 'Accepted, nurse on the way' : 'Accepted, waiting for the nurse to confirm';
+function alertCards(v) {
+  const list = [...v.alerts].sort((a, b) => (a.level === 'check') - (b.level === 'check') || b.id - a.id), live = replayAt === null;
+  put($('alerts'), list.map(a => `<div class="alert ${a.level} ${a.level === 'urgent' && a.acceptedAt === null ? 'new' : ''}"><h3>${a.title}</h3><p>${a.detail}</p><p><b>${stage(a)}</b>. Raised at ${hm(a.raisedAt)}.</p>${why[a.id] && live ? `<p class="why">${why[a.id]}</p>` : ''}${live && a.level === 'urgent' ? `<div class="row">${a.acceptedAt === null ? `<button class="main" data-accept="${a.id}">Accept and send nurse</button>` : `<button class="main" data-confirm="${a.id}">Confirm resident helped</button><button data-false="${a.id}">Mark as false alert</button>`}</div>` : ''}</div>`).join('')
+    || `<div class="calm"><h3>No open alerts</h3><p style="color:var(--soft)">${live ? 'Use the buttons under the room to start an event.' : 'Nothing was open at this moment.'}</p></div>`);
+}
+function accept(id) {
+  if (room.twin.accept(id)) { room.sim.act('nurse'); say('The simulated nurse is on the way.'); }
+}
+function confirmAlert(id, falseAlert) {
+  const res = room.twin.confirm(id, { falseAlert });
+  why[id] = res.ok ? '' : res.why;
+}
+
+/* ---- panels ---- */
+const ACTS = [['fall', 'Resident falls', 'The resident gets up and falls in the room.'], ['fallwash', 'Falls in washroom', 'The resident walks to the washroom and falls there.'], ['call', 'Presses nurse call', 'Nurse called from the bedside screen.'], ['washroom', 'Goes to washroom', 'The resident walks to the washroom and back.'], ['heat', 'Room gets warm', 'The room is warming up. Try a faster speed to see the fan start.']];
+$('acts').insertAdjacentHTML('beforeend', ACTS.map(([k, n]) => `<button data-act="${k}">${n}</button>`).join(''));
+function act(k) {
+  back();
+  if (room.sim.act(k)) return say(ACTS.find(a => a[0] === k)[2]);
+  say({ call: 'The nurse has already been called.', heat: 'The room is already warm.' }[k] || 'The resident has to be back in bed first.');
+}
+
+const TRENDS = [['hr', 'Heart rate', 'beats per minute', 50, 120], ['resp', 'Breathing', 'breaths per minute', 8, 30], ['temp', 'Room temperature', '°C', 22, 30]];
+$('trends').innerHTML = TRENDS.map(([k, n, u]) => `<div><header><h3>${n}</h3><span><b class="num" id="v-${k}"></b> ${u}</span></header><svg id="c-${k}" role="img" aria-label="${n} over the last hour"></svg><p id="h-${k}" style="color:var(--soft);font-size:15px;min-height:1.5em"></p></div>`).join('');
+const hover = {};
+function trends(v) {
+  const rows = room.twin.history.filter(h => h.t <= v.t);
+  for (const [k, , u, lo0, hi0] of TRENDS) {
+    const svg = $('c-' + k), W = svg.clientWidth, H = 150, L = 30, B = 22, vals = rows.map(r => r[k]).filter(x => x !== null);
+    if (!W) continue;
+    const lo = Math.min(lo0, ...vals), hi = Math.max(hi0, ...vals), t1 = v.t, t0 = t1 - HOUR;
+    const X = t => L + (t - t0) / HOUR * (W - L - 8), Y = n => 8 + (hi - n) / (hi - lo) * (H - B - 12);
+    let d = '', pen = false;
+    for (const r of rows) { if (r.t < t0 || r[k] === null) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${X(r.t).toFixed(1)} ${Y(r[k]).toFixed(1)}`; pen = true; }
+    const near = hover[k] === undefined ? null : rows.filter(r => r.t >= t0).reduce((a, r) => !a || Math.abs(X(r.t) - hover[k]) < Math.abs(X(a.t) - hover[k]) ? r : a, null);
+    put(svg, [lo, (lo + hi) / 2, hi].map(n => `<line x1="${L}" x2="${W - 8}" y1="${Y(n)}" y2="${Y(n)}" stroke="var(--rule)"/><text x="${L - 6}" y="${Y(n) + 5}" text-anchor="end" font-size="13" fill="var(--soft)">${Math.round(n)}</text>`).join('') +
+      `<text x="${L}" y="${H - 4}" font-size="13" fill="var(--soft)">${hm(t0)}</text><text x="${W - 8}" y="${H - 4}" text-anchor="end" font-size="13" fill="var(--soft)">${hm(t1)}</text><path d="${d}" fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round"/>` +
+      (near ? `<line x1="${X(near.t)}" x2="${X(near.t)}" y1="8" y2="${H - B}" stroke="var(--soft)"/>${near[k] === null ? '' : `<circle cx="${X(near.t)}" cy="${Y(near[k])}" r="5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/>`}` : ''));
+    $('h-' + k).textContent = near ? `${hm(near.t)}: ${near[k] ?? 'no signal'}${near[k] === null ? '' : ' ' + u}` : '';
+    $('v-' + k).textContent = (k === 'temp' ? v.s.climate?.temp.toFixed(1) : v.s.vitals?.[k]) ?? '–';
+  }
+  put($('ttable'), '<thead><tr><th>Time</th><th>Heart rate</th><th>Breathing</th><th>Room °C</th></tr></thead><tbody>' + rows.filter((r, i) => (rows.length - 1 - i) % 20 === 0).map(r => `<tr><td>${hm(r.t)}</td><td>${r.hr ?? 'no signal'}</td><td>${r.resp ?? 'no signal'}</td><td>${r.temp?.toFixed(1) ?? 'no signal'}</td></tr>`).reverse().join('') + '</tbody>');
+}
+for (const [k] of TRENDS) {
+  const svg = $('c-' + k);
+  svg.addEventListener('pointermove', e => { hover[k] = e.clientX - svg.getBoundingClientRect().left; });
+  svg.addEventListener('pointerleave', () => { delete hover[k]; });
+}
+
+const secs = ms => { const s = Math.round(ms / SEC); return s < 90 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
+function panels(v) {
+  const { s } = v, tw = room.twin, live = replayAt === null, call = v.alerts.find(a => a.rule === 'call');
+  $('clock').textContent = clock(v.t);
+  $('mode').textContent = live ? (paused ? 'Room 1, simulated, paused' : 'Room 1, simulated') : 'Room 1, simulated, replay';
+  alertCards(v);
+  put($('now'), [['Resident', where(s)], ['Heart rate', s.vitals ? `${s.vitals.hr} bpm` : 'No signal'], ['Breathing', s.vitals ? `${s.vitals.resp} per min` : 'No signal'], ['Room', s.climate ? `${s.climate.temp.toFixed(1)} °C` : 'No signal'], ['Washroom light', s.light ? (s.light.on ? 'On' : 'Off') : 'No signal'], ['Room fan', s.fan ? (s.fan.on ? 'On' : 'Off') : 'No signal'], ['Nurse', s.badge ? (s.badge.present ? 'In the room' : 'Not in the room') : 'No signal']].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join(''));
+
+  $('bedclock').textContent = $('phoneclock').textContent = hm(v.t);
+  const pressed = !!s.call?.pressed;
+  $('callbtn').disabled = pressed || !live || !s.call;
+  $('callbtn').textContent = pressed ? 'Nurse called' : 'Call nurse';
+  $('calltext').textContent = !s.call ? 'This screen is not connected.' : call?.acceptedAt ? 'A nurse has accepted and is coming to you.' : pressed ? 'Your call has reached the nurse station.' : 'Tap once if you need help.';
+  put($('push'), v.alerts.filter(a => a.level === 'urgent').map(a => `<div class="push"><b>${a.title}</b><span>Room 1, ${hm(a.raisedAt)}. ${stage(a)}.</span>${live && a.acceptedAt === null ? `<button data-accept="${a.id}">Accept</button>` : ''}</div>`).join('') || '<p style="text-align:center;font-size:15px">No new alerts</p>');
+
+  put($('auto'), [['light', 'Washroom light', `On when someone moves, off ${DEFAULTS.lightOffSec} seconds after the last movement.`], ['fan', 'Room fan', `On at ${DEFAULTS.fanOn} °C, off again at ${DEFAULTS.fanOff} °C.`]].map(([k, n, t]) => `<div><h3>${n}: ${s[k] ? (s[k].on ? 'on' : 'off') : 'no signal'}</h3><p>${t}</p><div class="seg" role="group" aria-label="${n}">${['auto', 'on', 'off'].map(m => `<button data-mode="${k}:${m}" aria-pressed="${tw.mode[k] === m}">${{ auto: 'Automatic', on: 'On', off: 'Off' }[m]}</button>`).join('')}</div></div>`).join(''));
+
+  put($('hist'), tw.alerts.length ? '<thead><tr><th>Raised</th><th>Alert</th><th>Accepted after</th><th>Outcome</th></tr></thead><tbody>' + tw.alerts.slice(-6).reverse().map(a => `<tr><td>${clock(a.raisedAt)}</td><td>${a.title}</td><td>${a.level === 'check' ? 'Not needed' : a.acceptedAt === null ? 'Not yet' : secs(a.acceptedAt - a.raisedAt)}</td><td>${a.outcome ?? 'Open'}${a.escalatedAt ? ', supervisor told' : ''}</td></tr>`).join('') + '</tbody>' : '<tbody><tr><td>No alerts in this run yet.</td></tr></tbody>');
+  put($('sensors'), '<tbody>' + Object.entries(SENSORS).map(([k, x]) => { const off = room.sim.unplugged.has(k); return `<tr><td>${x.name}</td><td>${tw.fresh(k) ? 'Reporting' : '<b>No signal</b>'}</td><td><button data-plug="${k}" aria-label="${off ? 'Reconnect' : 'Disconnect'} ${x.name}">${off ? 'Reconnect' : 'Disconnect'}</button></td></tr>`; }).join('') + '</tbody>');
+  $('rej').textContent = tw.rejected;
+  if ($('fd').open) $('feed').textContent = tw.feed.slice(-24).reverse().map(m => JSON.stringify(m)).join('\n');
+  const rp = $('replay'); rp.max = tw.frames.length - 1; if (live) rp.value = rp.max;
+  rp.setAttribute('aria-valuetext', clock(v.t));
+  $('live').disabled = live;
+  $('pause').textContent = paused ? 'Resume' : 'Pause';
+  $('speed').value = speed;
+  $('tour').textContent = tour ? 'Stop the walk-through' : 'Play the walk-through';
+  trends(v);
+}
+
+/* ---- walk-through: the same buttons, pressed on a schedule ---- */
+const openRule = r => room.twin.open().find(a => a.rule === r);
+const inBed = () => room.sim.resident.posture === 'lying' && !room.sim.resident.queue.length;
+const nurseGone = () => !room.sim.nurse.present;
+const TOUR = [
+  { say: 'Night at a rehab centre. Everything here is simulated: the resident, the nurse and the sensors.', hold: 6 },
+  { say: 'The resident gets up and walks to the washroom.', do: () => room.sim.act('fallwash'), speed: 2, until: () => room.sim.light, hold: 1 },
+  { say: 'The washroom light comes on by itself.', speed: 1, until: () => openRule('fall'), hold: 0 },
+  { say: 'A fall. The twin alerts the nurse station and the staff phone, and says where.', speed: 1, hold: 6 },
+  { say: 'The nurse accepts the alert and goes to the room.', do: () => accept(openRule('fall').id), speed: 3, until: inBed, hold: 2 },
+  { say: 'The resident is back in bed. The alert stays open until a person confirms the response.', speed: 1, hold: 5 },
+  { do: () => confirmAlert(openRule('fall').id), say: 'Confirmed and closed. The history keeps what happened, when, and how fast staff answered.', speed: 5, until: nurseGone, hold: 3 },
+  { say: 'One tap on the bedside screen calls the nurse.', do: () => room.sim.act('call'), speed: 1, hold: 5 },
+  { say: 'The nurse accepts, visits and confirms.', do: () => accept(openRule('call').id), speed: 4, until: nurseGone, hold: 0 },
+  { do: () => { confirmAlert(openRule('call').id); room.sim.act('heat'); }, say: 'The room warms up. At 27 °C the fan starts by itself.', speed: 30, until: () => room.sim.fan, hold: 3 },
+  { say: 'The room sensor loses its signal. The twin says so and does not guess where the resident is.', do: () => room.sim.unplug('radar'), speed: 1, until: () => openRule('silent-radar'), hold: 6 },
+  { say: 'The signal is back. This is a software prototype on simulated data, not yet used with patients.', do: () => room.sim.plugIn('radar'), speed: 1, hold: 8 },
+];
+function tourStep(i) {
+  const step = TOUR[i];
+  if (!step) return stopTour();
+  tour = { i, left: step.hold, waited: 0 };
+  if (step.speed) speed = step.speed;
+  step.do?.();
+  $('cap').hidden = false; $('cap').textContent = step.say; say('');
+}
+function stopTour() { tour = null; speed = 1; $('cap').hidden = true; }
+function tourTick(dt) {
+  const step = TOUR[tour.i];
+  if (step.until && !step.until()) { tour.waited += dt; if (tour.waited > 90) stopTour(); return; }
+  tour.left -= dt;
+  if (tour.left <= 0) tourStep(tour.i + 1);
+}
+
+/* ---- controls ---- */
+const back = () => { replayAt = null; };
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  const byHand = d.act || d.accept || d.confirm || d.false || d.plug || d.mode || ['callbtn', 'pause', 'reset'].includes(b.id);
+  if (byHand && tour) stopTour();
+  if (d.act) act(d.act);
+  else if (d.accept) accept(+d.accept);
+  else if (d.confirm) confirmAlert(+d.confirm, false);
+  else if (d.false) confirmAlert(+d.false, true);
+  else if (d.plug) room.sim.unplugged.has(d.plug) ? room.sim.plugIn(d.plug) : room.sim.unplug(d.plug);
+  else if (d.mode) { back(); room.twin.setMode(...d.mode.split(':')); }
+  else if (b.id === 'callbtn') act('call');
+  else if (b.id === 'pause') paused = !paused;
+  else if (b.id === 'live') back();
+  else if (b.id === 'reset') { start(); paused = false; speed = 1; }
+  else if (b.id === 'tour') { if (tour) stopTour(); else { start(); paused = false; tourStep(0); $('cap').scrollIntoView({ block: 'nearest' }); } }
+  panels(view());
+});
+$('speed').addEventListener('change', e => { if (tour) stopTour(); speed = +e.target.value; });
+$('replay').addEventListener('input', e => { if (tour) stopTour(); const n = +e.target.value; replayAt = n >= +e.target.max ? null : n; panels(view()); });
+
+/* ---- loop ---- */
+let last = 0, owed = 0, painted = 0;
+function advance(real) {                      // real seconds
+  if (paused || replayAt !== null) return;
+  owed += real * SEC * speed;
+  const whole = Math.floor(owed / 250) * 250;
+  if (whole) { room.advance(whole); owed -= whole; }
+  if (tour) tourTick(real);
+}
+function frame(now) {
+  const real = Math.min(0.25, (now - last) / 1000); last = now;
+  advance(real);
+  const v = view();
+  scene(v, replayAt !== null);
+  if (now - painted > 200) { painted = now; panels(v); }
+  requestAnimationFrame(frame);
+}
+start(); drawRoom(); panels(view());
+window.demo = { get room() { return room; }, get tour() { return tour; }, get speed() { return speed; }, advance, paint() { scene(view(), true); panels(view()); } };
+requestAnimationFrame(frame);
+}
+
+</script>
+</body>
+</html>
